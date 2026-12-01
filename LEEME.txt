@@ -1,0 +1,59 @@
+================================================================
+  PesoLink RS232 — Monitor de Bascula Waveshare (Portable)
+================================================================
+
+REQUISITO PREVIO
+----------------
+- Windows 10 u 11 con Node.js 20+ instalado (https://nodejs.org).
+  Si la PC no tiene Node.js, el mismo archivo Iniciar-PesoLink.bat
+  te ofrecera instalarlo automaticamente con winget o abrir el enlace.
+
+
+COMO USARLO EN CUALQUIER PC
+---------------------------
+1. Descomprime toda la carpeta del archivo ZIP en tu PC
+   (por ejemplo en C:\PesoLink-RS232).
+
+2. Haz doble clic en:
+      Iniciar-PesoLink.bat
+
+3. La primera vez instalara automaticamente las dependencias
+   de Node.js (necesita internet solo esa primera vez).
+   Despues arrancara el servidor y abrira automaticamente:
+      http://localhost:3000
+
+4. Configuracion ya precargada para tu bascula:
+   - IP Waveshare: 10.10.61.43
+   - Puerto TCP:   4196
+   - Protocolo:    Rice Lake IQ plus 710 (9600, 8, N, 1)
+   - Se conecta automaticamente al iniciar el servidor.
+
+
+ALMACENAMIENTO AUTOMATICO (ENTRADA / SALIDA + FOLIOS)
+-----------------------------------------------------
+- Todos los tickets (Entrada, Salida, Bruto, Tara, Neto y Folio
+  consecutivo #0001, #0002...) se guardan permanentemente en disco:
+    - Base local:    data\pesolink-db.json
+    - CSV por dia:   data\csv\tickets-YYYY-MM-DD.csv (listo para Excel)
+- Si cierras o reinicias la PC, los tickets "En patio" pendientes
+  de salida y todo el historial se conservan intactos.
+
+
+ABRIR LA PAGINA DESDE OTRAS PCs O CELULARES EN TU RED
+-----------------------------------------------------
+No hace falta instalar el programa en todas las PCs si no quieres:
+1. Deja abierto Iniciar-PesoLink.bat en una PC de tu red.
+2. Ejecuta una sola vez (como Administrador):
+      Permitir-Red-LAN.bat
+3. En la ventana negra de Iniciar-PesoLink.bat veras la direccion
+   "Abrir en red LAN: http://10.10.x.x:3000".
+4. Escribe esa direccion en el navegador de cualquier otra PC,
+   tablet o celular conectado a tu misma red interna.
+
+
+NOTAS
+-----
+- No cierres la ventana negra de Iniciar-PesoLink.bat mientras
+  necesites leer la bascula.
+- Si cambias la IP del Waveshare, puedes editarla directamente
+  desde el panel izquierdo de la pagina web.
