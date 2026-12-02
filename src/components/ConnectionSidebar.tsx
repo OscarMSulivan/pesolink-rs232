@@ -138,7 +138,111 @@ export const ConnectionSidebar: React.FC<ConnectionSidebarProps> = ({
     await onUpdateConfig(next);
   };
 
-  const bridgeScriptUrl = `/api/bridge-script?host=${encodeURIComponent(draft.host)}&port=${encodeURIComponent(String(draft.port))}`;
+  const handleDownloadBridgeScript = () => {
+    const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const wsUrl = `${proto}://${window.location.host}/ws?role=bridge&session=${encodeURIComponent(
+      relaySession.sessionId
+    )}&token=${encodeURIComponent(relaySession.bridgeToken)}`;
+
+    const scriptContent = `#!/usr/bin/env node
+/**
+ * PesoLink RS232 — Agente Puente LAN para Waveshare Industrial Serial Server
+ * Requisitos: Node.js >= 20 (o Node 18 con --experimental-websocket). Sin dependencias externas.
+ * Uso: node bridge-waveshare.mjs
+ */
+import net from 'node:net';
+
+if (typeof WebSocket === 'undefined') {
+  console.error('[Error] Tu version de Node.js (' + process.version + ') no incluye WebSocket nativo.');
+  console.error('Actualiza a Node.js 20+ o ejecuta: node --experimental-websocket bridge-waveshare.mjs');
+  process.exit(1);
+}
+
+const WAVESHARE_IP = process.env.WAVESHARE_IP || ${JSON.stringify(draft.host.trim())};
+const WAVESHARE_PORT = Number(process.env.WAVESHARE_PORT || ${Number(draft.port) || 4196});
+const CLOUD_WS_URL = process.env.CLOUD_WS_URL || ${JSON.stringify(wsUrl)};
+
+let tcpSocket = null;
+let ws = null;
+let reconnectTimer = null;
+
+function connectTcp() {
+  if (tcpSocket) tcpSocket.destroy();
+  console.log(\`[TCP] Conectando a Waveshare en \${WAVESHARE_IP}:\${WAVESHARE_PORT}...\`);
+  tcpSocket = net.createConnection({ host: WAVESHARE_IP, port: WAVESHARE_PORT });
+
+  tcpSocket.on('connect', () => {
+    console.log('[TCP] Conectado al Waveshare RS232-to-RJ45.');
+    tcpSocket.setKeepAlive(true, 5000);
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ event: 'bridge:tcp_status', connected: true, target: \`\${WAVESHARE_IP}:\${WAVESHARE_PORT}\` }));
+    }
+  });
+
+  tcpSocket.on('data', (chunk) => {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ event: 'bridge:rx', payloadBase64: chunk.toString('base64') }));
+    }
+  });
+
+  tcpSocket.on('error', (err) => {
+    console.error('[TCP] Error:', err.message);
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ event: 'bridge:tcp_error', message: err.message }));
+    }
+  });
+
+  tcpSocket.on('close', () => {
+    console.log('[TCP] Conexion cerrada. Reintentando en 3s...');
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ event: 'bridge:tcp_status', connected: false, target: \`\${WAVESHARE_IP}:\${WAVESHARE_PORT}\` }));
+    }
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectTcp, 3000);
+  });
+}
+
+function connectWs() {
+  console.log('[WS] Conectando al visor PesoLink...');
+  ws = new WebSocket(CLOUD_WS_URL);
+
+  ws.addEventListener('open', () => {
+    console.log('[WS] Puente autenticado correctamente.');
+    connectTcp();
+  });
+
+  ws.addEventListener('message', (event) => {
+    try {
+      const msg = JSON.parse(String(event.data));
+      if (msg.event === 'bridge:tx' && msg.payloadBase64 && tcpSocket && !tcpSocket.destroyed) {
+        tcpSocket.write(Buffer.from(msg.payloadBase64, 'base64'));
+      }
+    } catch {}
+  });
+
+  ws.addEventListener('close', (ev) => {
+    console.log(\`[WS] Enlace cerrado (codigo \${ev.code}). Reintentando en 3s...\`);
+    setTimeout(connectWs, 3000);
+  });
+
+  ws.addEventListener('error', (err) => {
+    console.error('[WS] Error de conexion:', err.message || err);
+  });
+}
+
+connectWs();
+`;
+
+    const blob = new Blob([scriptContent], { type: 'text/javascript;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'bridge-waveshare.mjs';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <aside className="w-full lg:w-[340px] shrink-0 space-y-4">
@@ -295,14 +399,15 @@ export const ConnectionSidebar: React.FC<ConnectionSidebarProps> = ({
             <div className="bg-slate-900 text-slate-100 rounded-md px-2.5 py-2 font-mono text-[11px] overflow-x-auto">
               node bridge-waveshare.mjs
             </div>
-            <a
-              href={bridgeScriptUrl}
-              download="bridge-waveshare.mjs"
-              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-medium text-cyan-800 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 rounded-lg transition-colors"
+            <button
+              type="button"
+              disabled={!relaySession.sessionId || !relaySession.bridgeToken}
+              onClick={handleDownloadBridgeScript}
+              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-medium text-cyan-800 bg-cyan-50 hover:bg-cyan-100 disabled:opacity-40 border border-cyan-200 rounded-lg transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Descargar bridge-waveshare.mjs
-            </a>
+            </button>
           </div>
         )}
 
