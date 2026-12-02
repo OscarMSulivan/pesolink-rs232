@@ -2,8 +2,7 @@ module.exports = {
   apps: [
     {
       name: 'pesolink-rs232',
-      script: './node_modules/tsx/dist/cli.mjs',
-      args: 'server.ts',
+      script: './server.js',
       instances: 1,
       exec_mode: 'fork',
       autorestart: true,

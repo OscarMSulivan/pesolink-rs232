@@ -1542,26 +1542,25 @@ connectWs();
   });
 
   // Vite Dev Middleware or Static Production Build
-  const isProd = process.env.NODE_ENV === 'production';
-  if (!isProd) {
+  const distDir = path.resolve(__dirname, 'dist');
+  const isCompiledServer = path.extname(__filename) === '.js';
+  const useStaticDist = process.env.NODE_ENV === 'production' || (isCompiledServer && fs.existsSync(distDir));
+  if (!useStaticDist) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.use((req, res, next) => {
-        if (req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.startsWith('/ws')) {
-          res.sendFile(path.join(distDir, 'index.html'));
-          return;
-        }
-        next();
-      });
-    }
+  } else if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.use((req, res, next) => {
+      if (req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.startsWith('/ws')) {
+        res.sendFile(path.join(distDir, 'index.html'));
+        return;
+      }
+      next();
+    });
   }
 
   const httpServer = http.createServer(app);
